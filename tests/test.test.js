@@ -13,10 +13,15 @@ describe("Basic row count test with Testcontainers", () => {
   let connection;
 
   beforeAll(async () => {
+		// start mysql container with specific version
     container = await new MySqlContainer("mysql:8.0")
       .withDatabase("testdb")
       .withUsername("test")
       .withUserPassword("test123")
+      .withCommand([
+        "--character-set-server=utf8mb4",
+        "--collation-server=utf8mb4_unicode_ci",
+      ])
       .start();
 
     connection = await mysql.createConnection({
@@ -29,7 +34,7 @@ describe("Basic row count test with Testcontainers", () => {
     });
 
     // 1. Read the SQL file
-    const sqlFilePath = path.join(__dirname, "../sql/init.sql");
+    const sqlFilePath = path.join(__dirname, "../db/init.sql");
     const sqlContent = await fs.readFile(sqlFilePath, "utf-8");
 
     // 2. Execute the entire script (tables + data + procedures...)
@@ -42,7 +47,7 @@ describe("Basic row count test with Testcontainers", () => {
     if (container) await container.stop().catch(() => {});
   });
 
-  it("should count 4 rows in users table", async () => {
+  it("should count 5 rows in users table", async () => {
     const [rows] = await connection.execute(
       "SELECT COUNT(*) as total FROM users"
     );
@@ -53,11 +58,18 @@ describe("Basic row count test with Testcontainers", () => {
   });
 
   // Bonus: very simple variant with different expectation style
-  it("users table should have exactly 4 records", async () => {
+  it("users table should have exactly 5 records", async () => {
     const [[{ total }]] = await connection.query(
       "SELECT COUNT(*) as total FROM users"
     );
 
-    expect(total).toBe(4);
+    expect(total).toBe(5);
+  });
+
+	it("should use utf8mb4 charset", async () => {
+    const [rows] = await connection.query(`
+      SELECT @@character_set_database AS charset
+    `);
+    expect(rows[0].charset).toBe("utf8mb4");
   });
 });
